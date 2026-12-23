@@ -2,6 +2,8 @@
 
 [![Live Demo](https://img.shields.io/badge/demo-live-2ea44f)](https://news.daobazhang.org/graph-github)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/daobaozhang/github-resource-graph/actions/workflows/ci.yml/badge.svg)](https://github.com/daobaozhang/github-resource-graph/actions/workflows/ci.yml)
+[![Contributing](https://img.shields.io/badge/contributing-guide-2ea44f)](CONTRIBUTING.md)
 
 > **聚合 · 分类 · 可视化 GitHub 开源项目的知识图谱平台**
 >
@@ -77,9 +79,11 @@ AI Agent 与自动化工作流 · 开发工具与 DevOps · 数据分析与可�
 ```bash
 cd github-resource-graph
 pip install -r requirements.txt
+# 开发/测试额外依赖（pytest）：
+pip install -r requirements-dev.txt
 ```
 
-依赖清单：`fastapi`（Web/REST）、`uvicorn`（ASGI 服务器）、`pydantic`（配置模型）、`requests`（GitHub API 抓取）、`pyyaml`（配置加载）、`mcp`（MCP 端点）、`psycopg2-binary`（可选，PostgreSQL 后端）。
+依赖清单：`fastapi`（Web/REST）、`uvicorn`（ASGI 服务器）、`pydantic`（配置模型）、`requests`（GitHub API 抓取）、`pyyaml`（配置加载）、`mcp`（MCP 端点）、`psycopg2-binary`（可选，PostgreSQL 后端）。开发依赖 `requirements-dev.txt` 额外含 `pytest`。
 
 ### 3. 配置说明
 
@@ -184,6 +188,10 @@ curl "http://127.0.0.1:8080/api/freshness/github?hours=24"
 ## 📄 许可协议
 
 MIT License。详见 [LICENSE](LICENSE)。
+
+## 🤝 参与贡献
+
+欢迎提交 Pull Request 或 Issue！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)（环境搭建、代码规范、提交格式与 PR 流程）。
 
 ## 🙌 致谢
 
