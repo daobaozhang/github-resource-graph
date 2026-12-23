@@ -1,0 +1,18 @@
+platform:
+  listen_host: "127.0.0.1"
+  listen_port: 8080
+  auth:
+    enabled: true
+    token_env: "OSINT_PLATFORM_TOKEN"
+    token: ""
+  storage:
+    engine: "sqlite"
+    dsn: "sqlite:///data/github_graph.db"
+  scheduler:
+    enabled: true
+    tick: 60
+  mcp:
+    max_response_bytes: 262144   # 单次 MCP 响应上限（约 256KB）
+    auth_enabled: false          # false = /mcp 免 token（自用）；true = 需 Bearer agent token
+  quota:
+    mcp_per_minute: 60           # 每 agent 每分钟 MCP 请求上限

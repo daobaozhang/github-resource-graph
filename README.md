@@ -64,26 +64,114 @@ AI Agent 与自动化工作流 · 开发工具与 DevOps · 数据分析与可�
 | `github_by_category(category, limit)` | 按主功能类取项目（star 降序） |
 | `github_categories()` | 返回各主功能类项目计数 |
 
-## ⚙️ 快速开始
+## 🚀 安装部署教程
+
+### 1. 环境要求
+
+- Python **3.10+**（开发/验证环境为 3.11）
+- 网络可访问 GitHub API（`api.github.com`）
+- 可选：Docker + docker-compose（容器部署）
+
+### 2. 安装依赖
 
 ```bash
-# 1. 安装依赖
+cd github-resource-graph
 pip install -r requirements.txt
-
-# 2. 配置（复制模板并填入）
-cp config/sources.yaml.example config/sources.yaml   # 配置采集关键词
-# 可选：设置 GITHUB_TOKEN 环境变量（GitHub API 提额；不设也能用，限额较低）
-
-# 3. 启动服务（REST + 前端 + MCP）
-python run.py
-# 默认 http://127.0.0.1:8080
-
-# 4. 触发一次采集
-python -m github_graph.collector
 ```
 
-- 数据默认落 `data/osint.db`（SQLite，可切换 PostgreSQL）。
-- 无需 LLM 也可运行（归类走关键词规则兜底；配置 LLM 后启用中文摘要增强）。
+依赖清单：`fastapi`（Web/REST）、`uvicorn`（ASGI 服务器）、`pydantic`（配置模型）、`requests`（GitHub API 抓取）、`pyyaml`（配置加载）、`mcp`（MCP 端点）、`psycopg2-binary`（可选，PostgreSQL 后端）。
+
+### 3. 配置说明
+
+| 文件 | 用途 |
+|------|------|
+| `config/config.yaml` | 平台配置：监听地址/端口、鉴权开关、调度 tick、MCP 响应上限与配额 |
+| `config/sources.yaml` | 数据源配置：采集关键词池、每页条数、页数、最低 star、schedule（默认一天两次 `0 */12 * * *`） |
+| `config/llm.yaml` | 可选 LLM 增强（默认 `endpoint: ""` 关闭；启用后 README 走中文摘要） |
+
+**GitHub Token（可选，强烈建议）**：GitHub Search API 未认证限额 10 次/分钟、认证 30 次/分钟。设置环境变量即可（凭据**只读环境变量名**，代码不存明文）：
+
+```bash
+# Windows (PowerShell)
+$env:GITHUB_TOKEN="ghp_xxxxxxxx"
+# Linux / macOS
+export GITHUB_TOKEN="ghp_xxxxxxxx"
+```
+
+> 代码只读 `GITHUB_TOKEN` 环境变量，不会写入配置文件或仓库。
+
+### 4. 启动服务
+
+```bash
+python run.py
+# 默认 http://127.0.0.1:8080
+# 前端图谱：http://127.0.0.1:8080/graph-github
+# MCP 端点：http://127.0.0.1:8080/mcp
+```
+
+首次启动会自动建表（SQLite `data/github_graph.db`）并从 `config/sources.yaml` seed 数据源。
+
+### 5. 手动触发采集 / 归类
+
+```bash
+python run.py --collect     # 触发一次采集后退出（按 sources.yaml 关键词池抓取）
+python run.py --classify    # 触发一次增量归类后退出（按关键词规则给未分类项目归类）
+```
+
+也可不启动服务、直接命令行触发（`--collect` / `--classify` 会执行完退出，适合 cron 定时）。
+
+### 6. Docker 部署
+
+```bash
+docker compose up -d --build
+# 浏览器打开 http://localhost:8080/graph-github
+```
+
+- `Dockerfile`：python:3.11-slim，安装依赖后启动 `python run.py`。
+- `docker-compose.yml`：暴露 8080，挂载 `./data` 持久化，`GITHUB_TOKEN` / `OSINT_LLM_*` 从环境注入。
+- 采集仍按 `config/sources.yaml` 的 `schedule` 自动运行（默认一天两次）。
+
+### 7. 切换 PostgreSQL
+
+默认 SQLite（开箱即用，零配置）。切到 PostgreSQL 需设置两个环境变量：
+
+```bash
+export OSINT_DB_BACKEND=pg
+export OSINT_PG_DSN="postgresql://user:password@host:5432/github_graph"
+```
+
+- `OSINT_DB_BACKEND=pg`：启用 psycopg2 兼容层。
+- `OSINT_PG_DSN`：PostgreSQL 连接串（库需预先创建，schema 自动建）。
+- SQLite 与 PostgreSQL 二选一；PG 适合多副本/大数据量场景。
+
+### 8. MCP 客户端配置示例
+
+```json
+{
+  "mcpServers": {
+    "github-resource-graph": {
+      "url": "http://127.0.0.1:8080/mcp",
+      "type": "streamable_http"
+    }
+  }
+}
+```
+
+默认免 token（自用场景）；如需开启鉴权，把 `config.yaml` 的 `platform.mcp.auth_enabled` 设为 `true`，调用时携带 `Authorization: Bearer <OSINT_PLATFORM_TOKEN>`。
+
+### 9. 验证部署
+
+```bash
+# 健康检查
+curl http://127.0.0.1:8080/api/health
+# 项目分类计数
+curl http://127.0.0.1:8080/api/github/categories
+# 数据收录新鲜度
+curl "http://127.0.0.1:8080/api/freshness/github?hours=24"
+```
+
+- 首次部署建议先 `python run.py --collect` 拉取第一批数据，再启动服务。
+- 无需 LLM 也能运行（归类走关键词规则兜底；配置 LLM 后启用 README 中文摘要增强）。
 
 ## 🗄 数据模型
 

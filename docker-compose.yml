@@ -1,0 +1,16 @@
+services:
+  github-resource-graph:
+    build: .
+    container_name: github-resource-graph
+    ports:
+      - "8080:8080"
+    environment:
+      # GitHub API token（可选，提额用；只读环境变量名，不写入代码）
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # 可选 LLM 增强（默认关闭；配置后启用 README 中文摘要）
+      OSINT_LLM_ENDPOINT: ${OSINT_LLM_ENDPOINT:-}
+      OSINT_LLM_MODEL: ${OSINT_LLM_MODEL:-gpt-4o-mini}
+      OSINT_LLM_KEY: ${OSINT_LLM_KEY:-}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

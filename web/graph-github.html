@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub 资源图谱 · 全球热点感知平台</title>
+<style>
+:root{
+  --bg:#0a0d13; --panel:#161d2a; --line:#2b3550; --text:#e8eef7; --muted:#98a5ba;
+  --accent:#5b9bff; --green:#34d399; --red:#f87171;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 16px;
+  border-bottom:1px solid var(--line);background:var(--panel);position:relative;z-index:20}
+.brand{font-weight:700;font-size:15px;color:#fff}
+.brand .dot{color:var(--accent)}
+.sub{color:var(--muted);font-size:12px}
+.spacer{flex:1}
+.status{color:var(--muted);font-size:12px}
+.back{color:var(--accent);text-decoration:none;font-size:12px;border:1px solid var(--line);
+  padding:5px 10px;border-radius:6px}
+.back:hover{border-color:var(--accent)}
+.qwrap{position:relative}
+.qbox{width:340px;background:#0f1624;border:1px solid var(--line);color:var(--text);
+  padding:7px 12px;border-radius:8px;font-size:13px;outline:none;transition:border-color .15s,box-shadow .15s}
+.qbox::placeholder{color:#6d7a8d}
+.qbox:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,155,255,.15)}
+.qres{position:absolute;top:40px;right:0;width:460px;max-height:430px;overflow-y:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 14px 40px rgba(0,0,0,.65);z-index:60;padding:6px}
+.qres.hidden{display:none}
+.qitem{padding:8px 10px;border-radius:7px;cursor:pointer;border-bottom:1px solid rgba(130,160,210,.08)}
+.qitem:last-child{border-bottom:none}
+.qitem:hover,.qitem.on{background:#1c2839}
+.qitem .qn{font-size:13px;color:#fff;font-weight:600}
+.qitem .qm{font-size:11px;color:#96a3b8;margin-top:3px;line-height:1.5}
+.qitem .qc{color:var(--accent)}
+.qempty{padding:10px;color:var(--muted);font-size:12px}
+#stage{position:relative;height:calc(100vh - 49px)}
+#graph{position:absolute;inset:0;background:radial-gradient(1100px 650px at 50% 38%,#101726 0%,var(--bg) 66%)}
+.hint{position:absolute;left:16px;top:14px;color:var(--muted);font-size:12px;z-index:5;
+  background:rgba(18,22,31,.75);border:1px solid var(--line);padding:6px 10px;border-radius:6px}
+.legend{position:absolute;left:16px;bottom:14px;z-index:5;display:flex;flex-wrap:wrap;gap:9px;
+  max-width:460px;background:rgba(22,29,42,.9);border:1px solid var(--line);padding:10px 12px;border-radius:8px}
+.legend .lg{display:flex;align-items:center;gap:6px;font-size:12px;color:#aab6ca}
+.legend .lg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+#panel{position:absolute;top:14px;right:14px;bottom:14px;width:400px;z-index:10;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 14px 48px rgba(0,0,0,.62),0 0 0 1px rgba(91,155,255,.06);display:flex;flex-direction:column;overflow:hidden}
+#panel.hidden{display:none}
+#detailPanel{position:absolute;top:14px;right:430px;bottom:14px;width:380px;z-index:9;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 14px 48px rgba(0,0,0,.62),0 0 0 1px rgba(91,155,255,.06);display:flex;flex-direction:column;overflow:hidden}
+#detailPanel.hidden{display:none}
+#cmpPanel{position:absolute;top:14px;left:14px;bottom:14px;width:min(660px,calc(100vw - 880px));z-index:11;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 14px 48px rgba(0,0,0,.62),0 0 0 1px rgba(91,155,255,.06);
+  display:flex;flex-direction:column;overflow:hidden}
+#cmpPanel.hidden{display:none}
+#cmpHead{display:flex;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line)}
+#cmpHead .t{font-weight:600;font-size:14px}
+#cmpClose{margin-left:auto;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+#cmpClose:hover{color:#fff}
+#cmpBox{padding:12px 14px;overflow:auto;flex:1}
+#cmpBox .cmpwrap{overflow-x:hidden;border:none;background:none;margin:0}
+#cmpBox table{width:100%;table-layout:fixed;font-size:12.5px;border-collapse:collapse}
+#cmpBox th{position:static;background:#131c2b;font-size:12px;padding:10px;text-align:left;color:#b6c2d6}
+#cmpBox th.col-p{width:22%}
+#cmpBox th.col-f{width:34%}
+#cmpBox th.col-u{width:31%}
+#cmpBox th.col-h{width:13%}
+#cmpBox td{vertical-align:top;padding:11px 10px;line-height:1.75;border-bottom:1px solid rgba(130,160,210,.12);
+  white-space:normal;word-break:break-word;color:#c9d4e3;font-size:12.5px}
+#cmpBox tbody tr{transition:background .15s}
+#cmpBox tbody tr:hover td{background:rgba(91,155,255,.07)}
+#cmpBox tr.self td{background:rgba(91,155,255,.10)}
+#cmpBox tr.self td.col-p{box-shadow:inset 3px 0 0 var(--accent)}
+#cmpBox .heat{display:flex;flex-direction:column;gap:5px;margin-top:2px}
+#cmpBox .heatbar{height:7px;border-radius:4px;background:rgba(120,140,170,.16);overflow:hidden}
+#cmpBox .heatfill{height:100%;border-radius:4px}
+#cmpBox .heatv{font-size:11px;color:#9fb0c6;white-space:nowrap}
+#cmpBox .hot0{color:#8aa0bb}
+#cmpBox .pn{font-size:13px;font-weight:700;color:#fff;line-height:1.4}
+#cmpBox .pn.lnk{cursor:pointer}
+#cmpBox .pn.lnk:hover{color:var(--accent);text-decoration:underline}
+#cmpBox .pm{font-size:11px;color:#96a3b8;margin-top:4px}
+#detailHead{display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#detailHead .t{font-weight:600;font-size:14px}
+#detailClose{margin-left:auto;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+#detailClose:hover{color:#fff}
+#detailGh{color:var(--accent);font-size:12px;text-decoration:none;margin-left:auto;white-space:nowrap}
+#detailGh:hover{text-decoration:underline;color:#8ab4ff}
+#detailGh.hidden{display:none}
+#detailClose{margin-left:10px}
+.dhead-row{display:flex;align-items:flex-start;gap:10px;justify-content:space-between;margin-bottom:4px}
+.dhead-row .cname{margin-bottom:0;flex:1;min-width:0;word-break:break-all}
+.dlicense{font-size:11.5px;padding:3px 9px;border-radius:6px;border:1px solid;white-space:nowrap;font-weight:600}
+.dlic-pro{color:#34d399;border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.08)}
+.dlic-con{color:#f87171;border-color:rgba(248,113,113,.5);background:rgba(248,113,113,.10)}
+.dlic-oth{color:#a78bfa;border-color:rgba(167,139,250,.5);background:rgba(167,139,250,.08)}
+#detailBox{padding:12px 14px;overflow-y:auto;flex:1}
+.dtitle{font-weight:700;font-size:17px;color:#fff}
+.dcat{color:var(--accent);font-size:12px;margin:2px 0 8px}
+.kwrow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:2px 0 10px;
+  padding:9px 11px;background:#101725;border:1px solid var(--line);border-radius:8px}
+.kwlbl{color:#b6c2d6;font-size:11.5px}
+.kwchip{background:#1a2a44;border:1px solid #35507c;color:#dbe6ff;font-size:12.5px;
+  padding:4px 12px;border-radius:14px;cursor:pointer}
+.kwchip:hover{border-color:var(--accent);color:#fff}
+.kwchip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.dmet{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.dmet .m b{color:#fff;font-size:14px;display:block}
+.dmet .m span{color:var(--muted);font-size:11px}
+#panelHead{display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#panelHead .t{font-weight:600;font-size:14px}
+#detailHead .t{font-weight:600;font-size:14px}
+#panelClose{margin-left:auto;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+#panelClose:hover{color:#fff}
+#compareBox{padding:12px 14px;overflow-y:auto;flex:1}
+.rh-name{font-weight:700;font-size:15px;color:#fff;text-decoration:none}
+.rh-name:hover{color:var(--accent)}
+.rh-sub{color:var(--muted);font-size:12px;margin:2px 0 8px}
+.rh-metrics{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.rh-metrics .m b{color:#fff;font-size:15px;display:block}
+.rh-metrics .m span{color:var(--muted);font-size:11px}
+.rh-tags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.tag{font-size:11.5px;padding:3px 9px;border-radius:11px;border:1px solid var(--line)}
+.tag.pro{color:var(--green);border-color:var(--green)}
+.tag.con{color:var(--red);border-color:var(--red)}
+.tag.cat{color:var(--accent);border-color:var(--accent)}
+.sect{margin:12px 0 4px;font-size:12.5px;font-weight:600;color:#aebfd6;text-transform:uppercase;letter-spacing:.4px}
+.desc{font-size:13px;line-height:1.75;color:#d3dcea;background:#0f1624;border:1px solid #2b3550;
+  border-radius:8px;padding:9px 11px;margin:6px 0}
+.usecase{font-size:13px;line-height:1.7;color:#d6e2f6;background:rgba(91,155,255,.1);
+  border:1px solid rgba(91,155,255,.4);border-radius:8px;padding:9px 11px;margin:6px 0}
+.readme{font-size:13px;line-height:1.8;color:#d9e1ee;background:#0f1624;border:1px solid #2b3550;
+  border-radius:8px;padding:11px 13px;margin:6px 0;white-space:normal}
+.readme strong{color:#fff;font-weight:700}
+.readme .rm-li{display:block;padding-left:14px;position:relative;margin:2px 0}
+.readme .rm-li::before{content:'•';position:absolute;left:0;color:var(--accent)}
+.readme .rm-h{color:#fff;font-weight:700;margin:8px 0 2px}
+.repo-link{display:inline-block;margin-top:8px;color:var(--accent);font-size:12px;text-decoration:none}
+.repo-link:hover{text-decoration:underline;color:#8ab4ff}
+.ptitle{font-size:14px;font-weight:600;margin-bottom:10px;color:#eef3fa;display:flex;align-items:center;gap:8px}
+.ptitle b{color:var(--accent)}
+.peers{display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(180deg,#1a2436 0%,#111827 100%);border:1px solid rgba(130,160,210,.32);
+  border-radius:10px;padding:11px 12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4);
+  transition:border-color .15s,box-shadow .15s;position:relative}
+.card::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;
+  background:var(--accent);opacity:.45}
+.card:hover{border-color:rgba(150,185,255,.65);box-shadow:0 4px 18px rgba(0,0,0,.55);
+  background:linear-gradient(180deg,#233249 0%,#16233a 100%)}
+.card:hover .cname{color:var(--accent)}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,0 4px 16px rgba(91,155,255,.32)}
+.card.sel::before{opacity:1}
+.card .cname{color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;display:block;line-height:1.3;margin-bottom:6px}
+.card .cname:hover{color:var(--accent)}
+.card .cmeta{color:#aab6ca;font-size:12px;margin:0 0 6px;padding-top:6px;border-top:1px solid rgba(130,160,210,.2)}
+.card .cmeta b{color:var(--accent)}
+.card .chead{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.card .chead .cname{margin-bottom:0;flex:1;min-width:0;word-break:break-all}
+.card .cstars{color:#f5c451;font-weight:700;font-size:13px;white-space:nowrap}
+.card .cmeta2{display:flex;flex-wrap:wrap;align-items:center;gap:5px;color:#9fb0c6;font-size:12px;margin:6px 0}
+.card .cmeta2 .dot{color:#5b6b84}
+.card .cmeta2 .lc-pro{color:#34d399}
+.card .cmeta2 .lc-con{color:#f87171}
+.card .cmeta2 .lc-oth{color:#a78bfa}
+.card .cdesc2{font-size:12.5px;color:#c9d4e3;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:5px;margin:3px 6px 3px 0;font-size:12.5px;
+  padding:4px 10px;border-radius:12px;background:#101725;border:1px solid var(--line)}
+.pill.pro{color:var(--green);border-color:rgba(52,211,153,.5)}
+.pill.con{color:var(--red);border-color:rgba(248,113,113,.5)}
+table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
+th{color:var(--muted);text-align:left;font-weight:500;padding:5px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid #151b26;color:#c3cddb}
+tr.peer{cursor:pointer}
+tr.peer:hover td{background:#161d2a}
+tr.peer.sel td{background:rgba(79,140,255,.12)}
+td .lic-p{color:var(--green)} td .lic-c{color:var(--red)}
+td .old{color:var(--red)} td .arch{text-decoration:line-through;color:var(--muted)}
+.cmpwrap{overflow-x:auto;margin:6px 0 4px;border:1px solid var(--line);border-radius:8px;background:#0f1624}
+.cmpwrap table{margin:0;font-size:11.5px}
+.cmpwrap th{white-space:nowrap;color:#b6c2d6;background:#131c2b;position:sticky;top:0}
+.cmpwrap th.sel-col{color:var(--accent)}
+.cmpwrap td.best{color:var(--green);font-weight:700}
+.cmpwrap th.lnk{cursor:pointer}
+.cmpwrap th.lnk:hover{color:var(--accent);text-decoration:underline}
+.cmpnote{color:var(--muted);font-size:11px;margin:2px 0 0}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">GitHub 资源图谱</span>
+  <span class="sub">点类型展开项目 · 点项目看对比</span>
+  <div class="spacer"></div>
+  <div class="qwrap"><input id="q" class="qbox" placeholder="搜索项目 / 仓库 / 功能关键词…" autocomplete="off"><div id="qres" class="qres hidden"></div></div>
+  <span id="status" class="status">加载中…</span>
+</div>
+<div id="stage">
+  <div id="graph"></div>
+  <div id="hint" class="hint">点击类型节点展开该类型项目 · 点击项目节点查看对比</div>
+  <div id="legend" class="legend"></div>
+  <aside id="cmpPanel" class="hidden">
+    <div id="cmpHead"><span class="t">同类对比 · 指标对照</span><button id="cmpClose" title="关闭">×</button></div>
+    <div id="cmpBox"></div>
+  </aside>
+  <aside id="detailPanel" class="hidden">
+    <div id="detailHead"><span class="t">项目详情</span><a id="detailGh" class="ghlink hidden" target="_blank" rel="noopener noreferrer" title="在 GitHub 打开">GitHub ↗</a><button id="detailClose" title="关闭">×</button></div>
+    <div id="detailBox"></div>
+  </aside>
+  <aside id="panel" class="hidden">
+    <div id="panelHead"><span class="t">项目详情</span><button id="panelClose" title="关闭">×</button></div>
+    <div id="compareBox"></div>
+  </aside>
+</div>
+<script src="/vendor/cytoscape/cytoscape.min.js"></script>
+<script src="/freshness.js" data-platform="github"></script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var CAT_COLOR={osint:'#38bdf8',cybersecurity:'#f87171',llm:'#a78bfa',agent:'#fbbf24',
+  'web-scraping':'#34d399',data:'#f472b6',search:'#22d3ee',frontend:'#fb923c',
+  devops:'#a3e635',other:'#94a3b8'};
+var CAT_ORDER=['osint','cybersecurity','llm','agent','web-scraping','data','search','frontend','devops','other'];
+var cy=null, state={expandedCat:null, counts:{}};
+var phys={on:false,raf:0,vel:{},home:{}};
+
+function fetchJSON(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function catNodeSize(count){return Math.max(18,16+Math.log10(1+count)*8);}
+function repoNodeSize(stars){return Math.max(8,8+Math.log10(1+(stars||0))*2.5);}
+function shortName(fn){var p=String(fn||'').split('/');return p.length?p[p.length-1]:fn;}
+function ageText(d){if(d==null)return '—';if(d===0)return '今日';if(d===1)return '昨天';if(d<30)return d+' 天前';if(d<365)return Math.round(d/30)+' 个月前';return Math.round(d/365)+' 年前';}
+
+/* ---- 物理：cose 初始布局后，弱弹簧回 home + 近距斥力 + 抖动，形成 Obsidian 式持续微动 ---- */
+function stopPhysics(){phys.on=false;if(phys.raf)cancelAnimationFrame(phys.raf);phys.raf=0;}
+function captureHome(){phys.home={};phys.drift={};cy.nodes().forEach(function(n){phys.home[n.id()]={x:n.position('x'),y:n.position('y')};});}
+function startPhysics(){
+  stopPhysics();phys.on=true;phys.vel={};
+  function frame(){
+    if(!phys.on)return;
+    var nodes=cy.nodes();var pos={};
+    nodes.forEach(function(n){var id=n.id();if(!phys.vel[id])phys.vel[id]={x:0,y:0};pos[id]={x:n.position('x'),y:n.position('y')};});
+    var ids=nodes.map(function(n){return n.id();});
+    // 近距斥力
+    for(var i=0;i<ids.length;i++)for(var j=i+1;j<ids.length;j++){
+      var a=pos[ids[i]],b=pos[ids[j]],v1=phys.vel[ids[i]],v2=phys.vel[ids[j]];
+      var dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy+1,d=Math.sqrt(d2);
+      if(d<190){var f=2600/d2,ux=dx/d,uy=dy/d;
+        v1.x-=ux*f;v1.y-=uy*f;v2.x+=ux*f;v2.y+=uy*f;}
+    }
+    // 弱弹簧回 home（保持整体形态）
+    nodes.forEach(function(n){
+      var id=n.id(),p=pos[id],v=phys.vel[id],h=phys.home[id];if(!h)return;
+      v.x+=(h.x-p.x)*0.006;v.y+=(h.y-p.y)*0.006;
+    });
+    // 中心弱引力 + 持续漂移 + 微抖动 + 阻尼 + 限速
+    var cx=cy.width()/2,cyy=cy.height()/2;
+    nodes.forEach(function(n){
+      var id=n.id(),p=pos[id],v=phys.vel[id];
+      if(!phys.drift[id]||Math.random()<0.02){var ang=Math.random()*Math.PI*2,amp=0.06;
+        phys.drift[id]={x:Math.cos(ang)*amp,y:Math.sin(ang)*amp};}
+      v.x+=(cx-p.x)*0.00004+phys.drift[id].x+(Math.random()-0.5)*0.08;
+      v.y+=(cyy-p.y)*0.00004+phys.drift[id].y+(Math.random()-0.5)*0.08;
+      v.x*=0.9;v.y*=0.9;
+      var sp=Math.sqrt(v.x*v.x+v.y*v.y);if(sp>2.8){v.x*=2.8/sp;v.y*=2.8/sp;}
+      p.x+=v.x;p.y+=v.y;n.position({x:p.x,y:p.y});
+    });
+    phys.raf=requestAnimationFrame(frame);
+  }
+  phys.raf=requestAnimationFrame(frame);
+}
+function relayout(cb){
+  stopPhysics();
+  var lay=cy.layout({name:'cose',animate:false,padding:50,nodeRepulsion:55000,
+    idealEdgeLength:210,gravity:0.2,randomize:false});
+  lay.on('layoutstop',function(){cy.fit(undefined,50);captureHome();startPhysics();if(cb)cb();});
+  lay.run();
+}
+
+/* ---- 初始：类型概览 ---- */
+var KWPALETTE=['#38bdf8','#f87171','#a78bfa','#fbbf24','#34d399','#f472b6','#22d3ee','#fb923c','#a3e635','#94a3b8','#e879f9','#60a5fa'];
+function loadCategories(){
+  fetchJSON('/api/github/categories').then(function(d){
+    state.pcCounts=d.categories||{};
+    state.pcColor={};
+    var pcs=Object.keys(state.pcCounts).filter(function(c){return (state.pcCounts[c]||0)>0;})
+      .sort(function(a,b){return state.pcCounts[b]-state.pcCounts[a];});
+    var elems=[];
+    pcs.forEach(function(nm,i){
+      var col=KWPALETTE[i%KWPALETTE.length];state.pcColor[nm]=col;
+      elems.push({data:{id:'pc:'+nm,kind:'cat',cat:nm,label:nm,count:state.pcCounts[nm],color:col}});
+    });
+    // 追加「Skill」专题节点（细标签聚合，不是主类）
+    return fetchJSON('/api/github/tag?tag=Skill&limit=300').then(function(td){
+      var sk=(td&&td.items)?td.items.length:0;
+      if(sk>0){elems.push({data:{id:'tag:Skill',kind:'tag',label:'Skill',count:sk,color:'#f472b6'}});}
+      return elems;
+    }).catch(function(){return elems;});
+
+  }).then(function(elems){
+    cy=cytoscape({container:$('graph'),elements:elems,style:graphStyle()});
+    window.__cy=cy;window.__toggle=toggleCategory;window.__select=selectRepo;
+    bindEvents();
+    buildLegend();
+    var ncat=elems.filter(function(e){return e.data&&e.data.kind==='cat';}).length;
+    var hasTag=elems.some(function(e){return e.data&&e.data.kind==='tag';});
+    $('status').textContent=ncat+' 个主功能大类'+(hasTag?' + Skill 专题':'')+' · 点击查看项目';
+    relayout();
+  }).catch(function(e){$('status').textContent='加载失败: '+e.message;});
+}
+function graphStyle(){
+  return [
+    {selector:'node[kind="cat"], node[kind="tag"]',style:{'label':function(n){return n.data('label')+'\n'+n.data('count')+' 项目';},
+      'background-color':function(n){return n.data('color')||CAT_COLOR[n.data('cat')]||CAT_COLOR.other;},
+      'width':function(n){return catNodeSize(n.data('count'));},
+      'height':function(n){return catNodeSize(n.data('count'));},
+      'color':'#eef3fa','font-size':11.5,'font-weight':'bold','text-valign':'bottom',
+      'text-halign':'center','text-margin-y':6,'text-wrap':'wrap','text-max-width':'130px',
+      'border-width':2,'border-color':function(n){return n.data('color')||CAT_COLOR[n.data('cat')]||CAT_COLOR.other;},
+      'shadow-blur':14,'shadow-color':function(n){return n.data('color')||CAT_COLOR[n.data('cat')]||CAT_COLOR.other;},
+      'shadow-opacity':0.55,'cursor':'pointer'}},
+    {selector:'node[kind="cat"][expanded="true"]',style:{'border-width':4,'border-color':'#ffffff',
+      'shadow-blur':22,'shadow-opacity':0.9}},
+    {selector:'node[kind="repo"]',style:{'label':function(n){return shortName(n.data('full_name'));},
+      'background-color':function(n){return n.data('color')||CAT_COLOR[n.data('cat')]||CAT_COLOR.other;},
+      'width':function(n){return repoNodeSize(n.data('stars'));},
+      'height':function(n){return repoNodeSize(n.data('stars'));},
+      'border-width':1.5,'border-color':'#05070c',
+      'color':'#eef3fa','font-size':11,'text-valign':'bottom','text-halign':'center',
+      'text-margin-y':5,'text-wrap':'wrap','text-max-width':'110px',
+      'text-outline-width':2.5,'text-outline-color':'#0a0d13',
+      'shadow-blur':8,'shadow-color':function(n){return n.data('color')||CAT_COLOR[n.data('cat')]||CAT_COLOR.other;},
+      'shadow-opacity':0.5,'cursor':'pointer'}},
+    {selector:'node[sel="true"]',style:{'background-color':'#ffffff','border-width':4,'border-color':'#4f8cff','shadow-blur':26,'shadow-color':'#4f8cff','shadow-opacity':1,'opacity':1,'z-index':999}},
+    {selector:'node.hl',style:{'border-width':2,'border-color':'#ffffff','shadow-blur':12,'shadow-opacity':0.8,'opacity':1}},
+    {selector:'node.faded',style:{'opacity':0.28}},
+    {selector:'edge',style:{'curve-style':'bezier','width':1,'opacity':0.22,
+      'line-color':'#48566f'}},
+    {selector:'edge[kind="rel"]',style:{'curve-style':'bezier','width':2.2,'opacity':0.9,
+      'line-color':'#5b9bff'}}
+  ];
+}
+function buildLegend(){
+  var lg=$('legend');lg.innerHTML='';
+  Object.keys(state.pcColor||{}).forEach(function(nm){
+    var d=document.createElement('span');d.className='lg';
+    d.innerHTML='<i style="background:'+(state.pcColor[nm]||'#94a3b8')+'"></i>'+esc(nm)+' '+(state.pcCounts[nm]||0);
+    lg.appendChild(d);
+  });
+}
+
+/* ---- 交互 ---- */
+/* ---- 关键字搜索：项目名/仓库名/功能词，选中即在图谱定位并展开对比 ---- */
+var qTimer=null,qItems=[],qIdx=-1;
+function bindSearch(){
+  var box=$('q'),res=$('qres');
+  if(!box)return;
+  box.addEventListener('input',function(){
+    var v=box.value.trim();clearTimeout(qTimer);qIdx=-1;
+    if(!v){res.classList.add('hidden');return;}
+    qTimer=setTimeout(function(){doSearch(v);},220);
+  });
+  box.addEventListener('keydown',function(ev){
+    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){
+      if(!qItems.length)return;
+      ev.preventDefault();
+      qIdx+=(ev.key==='ArrowDown'?1:-1);
+      if(qIdx<0)qIdx=qItems.length-1;if(qIdx>=qItems.length)qIdx=0;
+      highlightQ();
+    }else if(ev.key==='Enter'){
+      if(qItems.length){ev.preventDefault();pickQ(qItems[Math.max(0,qIdx)]);}
+    }else if(ev.key==='Escape'){res.classList.add('hidden');}
+  });
+  document.addEventListener('click',function(ev){
+    if(!ev.target.closest('.qwrap'))res.classList.add('hidden');
+  });
+}
+function doSearch(v){
+  fetchJSON('/api/github/search?q='+encodeURIComponent(v)+'&limit=20').then(function(d){
+    qItems=d.items||[];qIdx=-1;renderQRes(qItems);
+  }).catch(function(){});
+}
+function renderQRes(items){
+  var res=$('qres');res.innerHTML='';
+  if(!items.length){res.innerHTML='<div class="qempty">没有匹配的项目</div>';res.classList.remove('hidden');return;}
+  items.forEach(function(it,i){
+    var m=it.metrics||{};
+    var d=document.createElement('div');d.className='qitem';d.dataset.i=i;
+    d.innerHTML='<div class="qn">'+esc(it.full_name)+'</div><div class="qm"><span class="qc">'
+      +esc(it.primary_category||'')+'</span> · '+(m.stars==null?'—':m.stars)+'★ · '
+      +esc((it.one_line_summary||it.description||'').slice(0,64))+'</div>';
+    d.onclick=function(){pickQ(it);};
+    res.appendChild(d);
+  });
+  res.classList.remove('hidden');
+}
+function highlightQ(){
+  var res=$('qres');
+  res.querySelectorAll('.qitem').forEach(function(el,i){el.classList.toggle('on',i===qIdx);});
+  var on=res.querySelector('.qitem.on');if(on)on.scrollIntoView({block:'nearest'});
+}
+function pickQ(it){
+  if(!it)return;
+  $('qres').classList.add('hidden');
+  $('q').value=it.full_name;
+  $('status').textContent='搜索选中：'+it.full_name;
+  selectRepo(it.full_name);
+}
+function bindEvents(){
+  cy.on('tap','node[kind="cat"]',function(ev){toggleCategory(ev.target);});
+  cy.on('tap','node[kind="tag"]',function(ev){expandTag(ev.target);});
+  cy.on('tap','node[kind="repo"]',function(ev){selectRepo(ev.target.data('full_name'),ev.target);});
+  $('panelClose').onclick=function(){hidePanel();};
+  $('cmpClose').onclick=function(){$('cmpPanel').classList.add('hidden');};
+  $('detailClose').onclick=function(){hideDetail();};
+  bindSearch();
+  window.addEventListener('resize',function(){if(cy){cy.resize();}});
+}
+function toggleCategory(node){
+  var cat=node.data('cat');
+  if(state.expandedCat===cat){collapseCategory(cat);return;}
+  if(state.expandedCat)collapseCategory(state.expandedCat);
+  expandCategory(cat,node);
+}
+function expandCategory(cat,node){
+  fetchJSON('/api/github/repos?primary='+encodeURIComponent(cat)+'&limit=60').then(function(d){
+    state.expandedCat=cat;
+    node.data('expanded','true');
+    var hub=node.position(),hubColor=node.data('color');
+    var graphRepos=d.repos.slice(0,28);   // 图谱最多 28，保持节点可辨
+    graphRepos.forEach(function(r){
+      var id='repo:'+r.full_name;
+      if(cy.getElementById(id).empty()){
+        var ang=Math.random()*Math.PI*2,rad=120+Math.random()*90;
+        cy.add({data:{id:id,kind:'repo',full_name:r.full_name,cat:cat,color:hubColor,stars:(r.metrics&&r.metrics.stars)||0,
+          url:r.url,author:r.author,topics:(r.topics||[]),language:((r.metrics&&r.metrics.language)||''),keywords:(r.keywords||[]),sub_tags:(r.sub_tags||[]),primary:(r.primary_category||'')},position:{x:hub.x+Math.cos(ang)*rad,y:hub.y+Math.sin(ang)*rad}});
+      }
+      var _epid='e'+id+'|pc:'+cat;
+      if(cy.getElementById(_epid).empty())cy.add({data:{id:_epid,source:'pc:'+cat,target:id,kind:'expand',weight:1}});
+    });
+    renderCategoryList(cat, d.repos);   // 右侧立刻弹窗显示该功能全部项目
+    $('status').textContent=cat+' 功能 · '+graphRepos.length+' 个项目 · 点击项目看对比';
+    relayout();
+  }).catch(function(e){$('status').textContent='展开失败: '+e.message;});
+}
+function expandTag(node){
+  var tag=node.data('label');
+  fetchJSON('/api/github/tag?tag='+encodeURIComponent(tag)+'&limit=100').then(function(d){
+    var items=(d.items||[]);
+    var hub=node.position(),hubColor=node.data('color');
+    var graphRepos=items.slice(0,28);
+    graphRepos.forEach(function(r){
+      var id='repo:'+r.full_name;
+      if(cy.getElementById(id).empty()){
+        var ang=Math.random()*Math.PI*2,rad=120+Math.random()*90;
+        cy.add({data:{id:id,kind:'repo',full_name:r.full_name,cat:(r.primary_category||''),color:hubColor,stars:(r.metrics&&r.metrics.stars)||0,
+          url:r.url,author:r.author,topics:(r.topics||[]),language:((r.metrics&&r.metrics.language)||''),keywords:(r.keywords||[]),sub_tags:(r.sub_tags||[]),primary:(r.primary_category||'')},position:{x:hub.x+Math.cos(ang)*rad,y:hub.y+Math.sin(ang)*rad}});
+      }
+      var _etid='e'+id+'|tag:'+tag;
+      if(cy.getElementById(_etid).empty())cy.add({data:{id:_etid,source:node.id(),target:id,kind:'expand',weight:1}});
+    });
+    renderCategoryList(tag||'Skill', items);
+    $('status').textContent='Skill 专题 · '+items.length+' 个项目 · 点击项目看对比';
+    relayout();
+  }).catch(function(e){$('status').textContent='展开失败: '+e.message;});
+}
+function collapseCategory(cat){
+  state.expandedCat=null;
+  cy.nodes('[kind="cat"]').forEach(function(n){if(n.data('cat')===cat)n.data('expanded','false');});
+  cy.edges('[kind="expand"]').forEach(function(e){
+    if(e.data('source')==='pc:'+cat){
+      var t=cy.getElementById(e.data('target'));
+      if(t.nonempty())cy.remove(t);
+      cy.remove(e);
+    }
+  });
+  hidePanel();
+  $('status').textContent='已收起 · 点击功能大类重新展开';
+  relayout();
+}
+/* 功能关键词关联：中栏第一行展示关键词，点某个关键词即关联"也具备该功能"的项目 */
+function selectRepo(fullName,node){
+  cy.nodes('[sel="true"]').forEach(function(n){n.data('sel','false');});
+  cy.nodes().removeClass('hl').removeClass('faded');
+  cy.edges('[kind="rel"]').remove();
+  var nid='repo:'+fullName,nn=node||cy.getElementById(nid);
+  var haveNode=!!(nn&&nn.nonempty());
+  if(haveNode)nn.data('sel','true');
+  $('status').textContent='加载中…';
+  fetchJSON('/api/github/compare?repo='+encodeURIComponent(fullName)).then(function(d){
+    if(!d.error&&d.selected){
+      var s=d.selected;
+      if(!haveNode){
+        var catNode=cy.getElementById('cat:'+s.category);
+        var hub=catNode.nonempty()?catNode.position():{x:cy.width()/2,y:cy.height()/2};
+        var ang=Math.random()*Math.PI*2,rad=120+Math.random()*90;
+        cy.add({data:{id:nid,kind:'repo',full_name:s.full_name,cat:s.category,
+          stars:(s.metrics&&s.metrics.stars)||0,url:s.url,author:s.author,
+          keywords:(s.keywords||[]),sub_tags:(s.sub_tags||[]),primary:(s.primary_category||'')},
+          position:{x:hub.x+Math.cos(ang)*rad,y:hub.y+Math.sin(ang)*rad}});
+        if(catNode.nonempty())cy.add({data:{id:('e'+nid+'|cat:'+s.category),
+          source:'cat:'+s.category,target:nid,kind:'expand',weight:1}});
+      }
+      var cur=cy.getElementById(nid);if(cur.nonempty())cur.data('sel','true');
+      // 把同类项目画到图谱并连 rel 边（相似关联）
+      if(cur.nonempty()){
+        var _hub=cur.position(),_col=cur.data('color')||'#7dd3fc';
+        (d.similar||[]).slice(0,10).forEach(function(p){
+          var sid='repo:'+p.full_name;
+          if(cy.getElementById(sid).empty()){
+            var ang=Math.random()*Math.PI*2,rad=110+Math.random()*80;
+            cy.add({data:{id:sid,kind:'repo',full_name:p.full_name,cat:(p.primary_category||''),color:_col,stars:(p.metrics&&p.metrics.stars)||0,
+              url:p.url,author:p.author,topics:(p.topics||[]),language:((p.metrics&&p.metrics.language)||''),keywords:(p.keywords||[]),sub_tags:(p.sub_tags||[]),primary:(p.primary_category||'')},
+              position:{x:_hub.x+Math.cos(ang)*rad,y:_hub.y+Math.sin(ang)*rad}});
+          }
+          var rid='rel:'+nid+'|'+sid;
+          if(cy.getElementById(rid).empty() && cy.getElementById('rel:'+sid+'|'+nid).empty()){
+            cy.add({data:{id:rid,source:nid,target:sid,kind:'rel',weight:2}});
+          }
+        });
+      }
+    }
+    renderAll(d);
+    $('status').textContent='已选中 · 点击中栏「功能关键词」按同功能关联项目';
+  }).catch(function(e){
+    $('status').textContent='加载失败：'+e.message;
+  });
+}
+/* 一份 compare 数据同时渲染三块面板，避免同一接口重复请求 */
+function renderAll(d){
+  renderCompare(d);
+  renderDetail(d);
+}
+function showPanel(fullName){
+  fetchJSON('/api/github/compare?repo='+encodeURIComponent(fullName)).then(renderAll)
+    .catch(function(e){var b=$('compareBox');b.innerHTML='<p>加载失败: '+esc(e.message)+'</p>';$('panel').classList.remove('hidden');});
+}
+function hidePanel(){$('panel').classList.add('hidden');$('detailPanel').classList.add('hidden');$('cmpPanel').classList.add('hidden');}
+function hideDetail(){$('detailPanel').classList.add('hidden');}
+function renderDetail(d){
+  return; // 按需求隐藏右侧「类似项目」弹窗，仅保留左侧对比表
+  var box=$('detailBox');box.innerHTML='';
+  if(d.error||!d.selected){box.innerHTML='<p>未找到仓库</p>';$('detailPanel').classList.remove('hidden');return;}
+  window.__ctx={sel:d.selected,similar:d.similar||d.peers||[]};
+  renderDetailKw(d.selected,d.similar||d.peers||[],null);
+  $('detailPanel').classList.remove('hidden');
+}
+function showDetail(fullName){
+  fetchJSON('/api/github/compare?repo='+encodeURIComponent(fullName)).then(renderDetail)
+    .catch(function(e){var b=$('detailBox');b.innerHTML='<p>加载失败: '+esc(e.message)+'</p>';$('detailPanel').classList.remove('hidden');});
+}
+function renderDetailKw(sel,similar,activeTag){
+  var box=$('detailBox');box.innerHTML='';
+  var tags=sel.sub_tags||[];
+  var row=document.createElement('div');row.className='kwrow';
+  var lbl=document.createElement('span');lbl.className='kwlbl';
+  lbl.textContent='主类：'+(sel.primary_category||'')+' · 细标签（点击关联）：';row.appendChild(lbl);
+  if(!tags.length){var e=document.createElement('span');e.className='dcat';e.textContent='（无细标签）';row.appendChild(e);}
+  tags.forEach(function(t){
+    var chip=document.createElement('button');chip.className='kwchip'+(activeTag===t?' on':'');chip.textContent=t;
+    chip.onclick=function(){filterByTag(t);};row.appendChild(chip);
+  });
+  box.appendChild(row);
+  var list=similar;
+  if(activeTag)list=similar.filter(function(p){return ((p.sub_tags||[]).indexOf(activeTag)>=0);});
+  var ca=document.createElement('div');ca.className='dcat';
+  ca.textContent=(activeTag?('含标签「'+activeTag+'」的同类'):'同类项目（点卡片切换选中，右侧出指标对比）')+' · '+list.length+' 个';box.appendChild(ca);
+  var dl=document.createElement('div');dl.className='peers';
+  list.forEach(function(p){
+    var c=repoCard(p,false);
+    if(p.sim!=null){var b=document.createElement('div');b.className='sect';b.style.margin='0 0 4px';
+      b.textContent='相似度 '+p.sim+(p.shared_tags?(' · 共享 '+p.shared_tags+' 个标签'):'');c.insertBefore(b,c.firstChild);}
+    dl.appendChild(c);
+  });
+  box.appendChild(dl);
+  if(!list.length)box.appendChild(Object.assign(document.createElement('p'),{className:'desc',textContent:'（暂无同类）'}));
+}
+function filterByTag(tag){
+  var ctx=window.__ctx;if(!ctx)return;
+  var selNode=cy.getElementById('repo:'+ctx.sel.full_name);var haveSel=selNode.nonempty();
+  if(haveSel)selNode.data('sel','true');
+  $('status').textContent='按细标签「'+tag+'」跨类关联中…';
+  fetchJSON('/api/github/tag?tag='+encodeURIComponent(tag)+'&limit=100').then(function(d){
+    var items=d.items||[];
+    renderTagList(tag, items, ctx.sel);
+    cy.nodes().removeClass('hl').removeClass('faded');
+    cy.edges('[kind="rel"]').remove();
+    var cnt=0;
+    items.forEach(function(r){
+      var id='repo:'+r.full_name;
+      if(cy.getElementById(id).empty()){
+        var catNode=cy.getElementById('pc:'+(r.primary_category||''));
+        var hb=(catNode&&catNode.nonempty())?catNode.position():(haveSel?selNode.position():{x:cy.width()/2,y:cy.height()/2});
+        var ang=Math.random()*Math.PI*2,rad=120+Math.random()*90;
+        cy.add({data:{id:id,kind:'repo',full_name:r.full_name,cat:r.category,
+          stars:(r.metrics&&r.metrics.stars)||0,url:r.url,author:r.author,
+          keywords:(r.keywords||[]),sub_tags:(r.sub_tags||[]),primary:(r.primary_category||'')},
+          position:{x:hb.x+Math.cos(ang)*rad,y:hb.y+Math.sin(ang)*rad}});
+        if(catNode&&catNode.nonempty())cy.add({data:{id:('e'+id+'|pc:'+(r.primary_category||'')),source:'pc:'+(r.primary_category||''),target:id,kind:'expand',weight:1}});
+      }
+      var n=cy.getElementById(id);
+      if(n.nonempty()&&!(haveSel&&id===selNode.id())){n.addClass('hl');cnt++;
+        if(haveSel){var eid='rel:'+selNode.id()+'|'+id;if(cy.getElementById(eid).empty())cy.add({data:{id:eid,source:selNode.id(),target:id,kind:'rel'}});}}
+    });
+    if(haveSel)cy.fit(cy.elements(),{left:40,right:820,top:40,bottom:40});
+    $('status').textContent='按细标签「'+tag+'」跨类关联 · '+cnt+' 个';
+  }).catch(function(e){$('status').textContent='标签关联失败: '+e.message;});
+}
+function renderTagList(tag, items, sel){
+  var box=$('detailBox');box.innerHTML='';
+  var row=document.createElement('div');row.className='kwrow';
+  var lbl=document.createElement('span');lbl.className='kwlbl';
+  lbl.textContent='主类：'+(sel.primary_category||'')+' · 细标签（点击关联）：';row.appendChild(lbl);
+  var clr=document.createElement('span');clr.className='kwchip';clr.textContent='× 清除';
+  clr.title='退出标签关联，回到同类列表';
+  clr.onclick=function(){clearTagFilter();};row.appendChild(clr);
+  (sel.sub_tags||[]).forEach(function(t){
+    var ch=document.createElement('span');ch.className='kwchip'+(t===tag?' on':'');ch.textContent=t;
+    ch.onclick=function(){filterByTag(t);};row.appendChild(ch);
+  });
+  box.appendChild(row);
+  var ca=document.createElement('div');ca.className='dcat';
+  ca.textContent='含标签「'+tag+'」的项目（跨大类） · '+items.length+' 个';box.appendChild(ca);
+  var dl=document.createElement('div');dl.className='peers';
+  items.forEach(function(p){
+    var c=repoCard(p,false);
+    var tb=document.createElement('div');tb.className='sect';tb.style.margin='0 0 4px';
+    tb.textContent='大类：'+(p.primary_category||'—');c.insertBefore(tb,c.firstChild);
+    dl.appendChild(c);
+  });
+  box.appendChild(dl);
+  if(!items.length)box.appendChild(Object.assign(document.createElement('p'),{className:'desc',textContent:'（无其他项目含此标签）'}));
+}
+function clearTagFilter(){
+  var ctx=window.__ctx;if(!ctx)return;
+  renderDetailKw(ctx.sel, ctx.similar||[], null);
+  cy.nodes().removeClass('hl').removeClass('faded');
+  cy.edges('[kind="rel"]').remove();
+  var selNode=cy.getElementById('repo:'+ctx.sel.full_name);
+  if(selNode.nonempty()){
+    selNode.data('sel','true');
+    (ctx.similar||[]).forEach(function(p){
+      var n=cy.getElementById('repo:'+p.full_name);
+      if(n.nonempty()){n.addClass('hl');
+        var eid='rel:'+selNode.id()+'|'+n.id();
+        if(cy.getElementById(eid).empty())cy.add({data:{id:eid,source:selNode.id(),target:n.id(),kind:'rel'}});}
+    });
+    cy.fit(cy.elements(),{left:40,right:820,top:40,bottom:40});
+  }
+}
+
+/* ---- 右侧：大类全部项目列表（点大类即弹出） ---- */
+function renderCategoryList(cat, repos){
+  $('panelHead').querySelector('.t').textContent='项目列表';
+  var box=$('compareBox');box.innerHTML='';
+  var pt=document.createElement('div');pt.className='ptitle';
+  pt.innerHTML='<span class="tag cat">'+esc(cat)+'</span> 主类 · 共 <b>'+repos.length+'</b> 个项目';
+  box.appendChild(pt);
+  var ls=document.createElement('div');ls.className='sect';
+  ls.textContent='该功能下的全部项目 · 点击任意项目看详情';box.appendChild(ls);
+  var list=document.createElement('div');list.className='peers';
+  repos.forEach(function(r){list.appendChild(repoCard(r,false));});
+  box.appendChild(list);
+  $('panel').classList.remove('hidden');
+}
+
+/* ---- 右侧对比：专题全部项目卡片 ---- */
+function repoCard(r, selected, showLink){
+  var m=r.metrics||{};
+  var card=document.createElement('div');card.className='card'+(selected?' sel':'');
+  var descTxt=r.one_line_summary||r.description||'';
+  if(!selected){
+    // —— 列表紧凑卡片（参考样式）：名称+★ / fork·语言·License / 简介两行 ——
+    var head=document.createElement('div');head.className='chead';
+    var nm=document.createElement('a');nm.className='cname';nm.textContent=r.full_name;nm.title=r.full_name;
+    nm.href='javascript:void(0)';
+    nm.onclick=function(ev){ev.preventDefault();ev.stopPropagation();selectRepo(r.full_name);};
+    var st=document.createElement('span');st.className='cstars';
+    st.textContent=(m.stars==null?'—':(m.stars>=1000?(m.stars/1000).toFixed(1)+'k':m.stars))+' ★';
+    head.appendChild(nm);head.appendChild(st);card.appendChild(head);
+    var meta=document.createElement('div');meta.className='cmeta2';
+    var parts=[];
+    parts.push('<span>'+(m.forks==null?'—':m.forks)+' fork</span>');
+    if(m.language)parts.push('<span>'+esc(m.language)+'</span>');
+    var lc=m.license_class==='permissive'?'lc-pro':(m.license_class==='copyleft'?'lc-con':'lc-oth');
+    parts.push('<span class="'+lc+'">'+esc(m.license||'无 License')+'</span>');
+    if(m.archived)parts.push('<span class="lc-con">已归档</span>');
+    meta.innerHTML=parts.join('<span class="dot">·</span>');
+    card.appendChild(meta);
+    if(descTxt){var ds=document.createElement('div');ds.className='cdesc2';ds.textContent=descTxt;card.appendChild(ds);}
+    card.onclick=function(){selectRepo(r.full_name);};
+    return card;
+  }
+  // —— 详情卡片（参考详情页布局）——
+  var drow=document.createElement('div');drow.className='dhead-row';
+  var name=document.createElement('a');name.className='cname';name.textContent=r.full_name;
+  name.href='javascript:void(0)';
+  name.onclick=function(ev){ev.preventDefault();ev.stopPropagation();selectRepo(r.full_name);};
+  drow.appendChild(name);
+  var lic=document.createElement('span');
+  var lcls=m.license_class==='permissive'?'dlic-pro':(m.license_class==='copyleft'?'dlic-con':'dlic-oth');
+  lic.className='dlicense '+lcls;lic.textContent=(m.license||'无 License');
+  drow.appendChild(lic);card.appendChild(drow);
+  var meta2=document.createElement('div');meta2.className='cmeta';
+  meta2.innerHTML='<b>'+(m.stars==null?'—':m.stars)+'</b> ★ · '+(m.forks==null?'—':m.forks)+' fork · '
+    +(m.open_issues==null?'—':m.open_issues)+' issue · '+ageText(m.pushed_age_days)+' 前 push · '+esc(m.language||'—')
+    +(m.archived?' · <span style="color:#f87171">已归档</span>':'');
+  card.appendChild(meta2);
+  if(descTxt){var ds2=document.createElement('div');ds2.className='desc';ds2.textContent=descTxt;card.appendChild(ds2);}
+  if(r.use_case){var us=document.createElement('div');us.className='usecase';us.textContent='适用场景：'+r.use_case;card.appendChild(us);}
+  var kws=(r.sub_tags||[]);
+  if(kws.length){
+    var kt=document.createElement('div');kt.className='sect';kt.textContent='功能关键词（点击关联同类）';card.appendChild(kt);
+    var kr=document.createElement('div');kr.className='kwrow';
+    kws.forEach(function(t){var ch=document.createElement('button');ch.className='kwchip';ch.textContent='#'+t;
+      ch.onclick=function(ev){ev.stopPropagation();filterByTag(t);};kr.appendChild(ch);});
+    card.appendChild(kr);
+  }
+  var ps=document.createElement('div');ps.className='sect';ps.textContent='优劣势（结构化推导）';card.appendChild(ps);
+  var pw=document.createElement('div');
+  (m.pros||[]).forEach(function(x){var e=document.createElement('span');e.className='pill pro';e.textContent='+ '+x;pw.appendChild(e);});
+  (m.cons||[]).forEach(function(x){var e=document.createElement('span');e.className='pill con';e.textContent='− '+x;pw.appendChild(e);});
+  if(!(m.pros||[]).length&&!(m.cons||[]).length)pw.innerHTML='<span class="desc" style="background:none;border:none">（无显著优劣势信号）</span>';
+  card.appendChild(pw);
+  return card;
+}
+/* 同类对比矩阵：本项目 + 最多 5 个同类，按指标横向对照 */
+function compareTable(sel, similar){
+  var cols=[sel].concat(similar);          // 显示全部同类（不再截断）
+  var maxScore=0;
+  cols.forEach(function(c){var m=c.metrics||{};var sc=(m.stars||0)+(m.forks||0)*2;if(sc>maxScore)maxScore=sc;});
+  var tb=document.createElement('table');
+  var thead=document.createElement('thead'),hr=document.createElement('tr');
+  [['项目','col-p'],['核心功能','col-f'],['适用场景','col-u'],['热度','col-h']].forEach(function(t){
+    var th=document.createElement('th');th.textContent=t[0];th.className=t[1];hr.appendChild(th);
+  });
+  thead.appendChild(hr);tb.appendChild(thead);
+  var tbody=document.createElement('tbody');
+  cols.forEach(function(c,i){
+    var m=c.metrics||{};
+    var tr2=document.createElement('tr');
+    if(i===0)tr2.className='self';
+    var td0=document.createElement('td');td0.className='col-p';
+    var np=document.createElement('div');np.className='pn'+(i>0?' lnk':'');
+    np.textContent=shortName(c.full_name);np.title=c.full_name;
+    if(i>0){np.onclick=function(){selectRepo(c.full_name);};}
+    td0.appendChild(np);
+    var pm=document.createElement('div');pm.className='pm';var bits=[];
+    if(i===0)bits.push('本项目');
+    bits.push((m.stars==null?'—':m.stars)+'★');
+    if(i>0&&c.sim!=null)bits.push('相似度 '+c.sim);
+    if(i>0&&c.shared_tags)bits.push('共享 '+c.shared_tags+' 标签');
+    pm.textContent=bits.join(' · ');td0.appendChild(pm);tr2.appendChild(td0);
+    var tdf=document.createElement('td');tdf.className='col-f';
+    tdf.textContent=c.one_line_summary||c.description||'—';tr2.appendChild(tdf);
+    var tdu=document.createElement('td');tdu.className='col-u';
+    tdu.textContent=c.use_case||'—';tr2.appendChild(tdu);
+    // 热度：stars + forks*2 归一化
+    var stars=(m.stars||0),forks=(m.forks||0),sc=stars+forks*2;
+    var hot=maxScore?Math.round(sc/maxScore*100):0;
+    var tdh=document.createElement('td');tdh.className='col-h';
+    var hw=document.createElement('div');hw.className='heat';
+    var hb=document.createElement('div');hb.className='heatbar';
+    var hf=document.createElement('div');hf.className='heatfill';
+    hf.style.width=Math.max(4,hot)+'%';
+    hf.style.background=hot>=70?'linear-gradient(90deg,#fb923c,#ef4444)':(hot>=35?'linear-gradient(90deg,#facc15,#fb923c)':'linear-gradient(90deg,#22d3ee,#3b82f6)');
+    hb.appendChild(hf);hw.appendChild(hb);
+    var hv=document.createElement('span');hv.className='heatv';
+    hv.textContent=(stars>=1000?(stars/1000).toFixed(1)+'k':stars)+'★ · 热度'+hot;
+    hw.appendChild(hv);tdh.appendChild(hw);tr2.appendChild(tdh);
+    tbody.appendChild(tr2);
+  });
+  tb.appendChild(tbody);
+  return tb;
+}
+/* 左侧独立对比弹窗：本项目 + 最多 6 个同类，指标横向对照 */
+function renderCmpPanel(sel, similar){
+  var p=$('cmpPanel'), box=$('cmpBox');
+  if(!similar||!similar.length){p.classList.add('hidden');return;}
+  box.innerHTML='';
+  var wrap=document.createElement('div');wrap.className='cmpwrap';
+  wrap.appendChild(compareTable(sel,similar));
+  box.appendChild(wrap);
+  var note=document.createElement('div');note.className='cmpnote';
+  note.textContent='每行一个项目，横向对照核心功能与适用场景 · 点项目名可切换 · 共 '+similar.length+' 个同类';
+  box.appendChild(note);
+  p.classList.remove('hidden');
+}
+function renderCompare(d){
+  // 项目详情改为显示在「项目列表」左侧的 detailPanel；列表(panel)保持可见
+  $('detailHead').querySelector('.t').textContent='项目详情';
+  var _gh=$('detailGh');
+  var box=$('detailBox');box.innerHTML='';
+  if(d.error){box.innerHTML='<p>未找到仓库</p>';$('detailPanel').classList.remove('hidden');return;}
+  var sel=d.selected;
+  if(_gh){if(sel.url){_gh.href=sel.url;_gh.classList.remove('hidden');}else{_gh.classList.add('hidden');}}
+  box.appendChild(repoCard(sel,true,false));
+  renderCmpPanel(sel,d.similar||[]);
+  var rs=document.createElement('div');rs.className='sect';rs.textContent='README 摘要（重点）';box.appendChild(rs);
+  var rb=document.createElement('div');rb.className='readme';rb.textContent='正在抓取 README 并生成摘要…（首次约 5–15 秒，之后走缓存秒开）';box.appendChild(rb);
+  if(sel.url){
+    var a=document.createElement('a');a.className='repo-link';a.href=sel.url;
+    a.target='_blank';a.rel='noopener noreferrer';a.textContent='查看 GitHub ↗';box.appendChild(a);
+  }
+  loadReadme(sel.full_name, rb);
+  $('detailPanel').classList.remove('hidden');
+}
+/* 轻量 Markdown → 安全 HTML：粗体、行内代码、列表、小标题、段落间距 */
+function mdToHtml(src){
+  var lines=String(src||'').split(/\r?\n/),out=[];
+  lines.forEach(function(raw){
+    var ln=raw.replace(/\s+$/,'');
+    if(!ln.trim()){out.push('<div style="height:7px"></div>');return;}
+    var isLi=/^\s*[-*•]\s+/.test(ln);
+    var isH=/^\s*#{1,4}\s+/.test(ln);
+    var txt=ln.replace(/^\s*[-*•]\s+/,'').replace(/^\s*#{1,4}\s+/,'');
+    var h=esc(txt)
+      .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+      .replace(/`([^`]+)`/g,'<code style="background:#1a2436;border:1px solid #2b3550;border-radius:4px;padding:0 4px;font-size:12px">$1</code>');
+    if(isH)out.push('<div class="rm-h">'+h+'</div>');
+    else if(isLi)out.push('<div class="rm-li">'+h+'</div>');
+    else out.push('<div>'+h+'</div>');
+  });
+  return out.join('');
+}
+function loadReadme(fullName, el){
+  fetchJSON('/api/github/readme?repo='+encodeURIComponent(fullName)).then(function(d){
+    if(d&&d.summary){el.innerHTML=mdToHtml(d.summary);}
+    else{el.textContent='（暂时无法从 README 提取要点'+(d&&d.reason?'：'+d.reason:'')+'）';}
+  }).catch(function(){el.textContent='（README 加载失败）';});
+}
+
+loadCategories();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# LLM 可选增强配置（GitHub 图谱独立版）。
+# 默认不配置 endpoint（LLM 关闭），分类/README 概要走关键词规则 + 提取式。
+# 需要时填入 OpenAI 兼容接口地址（endpoint/model），密钥用环境变量 OSINT_LLM_KEY（不落盘）。
+llm:
+  provider: openai-compatible-gateway
+  endpoint: ""
+  model: "gpt-4o-mini"
+  timeout: 30
