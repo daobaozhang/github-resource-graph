@@ -1,2 +1,102 @@
-# github-resource-graph
-Aggregate, classify and visualize GitHub open-source projects as an interactive knowledge graph. Discover trending repos by 13 functional categories, compare similar projects by core features and use cases, and query the graph programmatically via an MCP interface. Live demo: https://news.daobazhang.org/graph-github
+# GitHub Resource Graph
+
+[![Live Demo](https://img.shields.io/badge/demo-live-2ea44f)](https://news.daobazhang.org/graph-github)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> **聚合 · 分类 · 可视化 GitHub 开源项目的知识图谱平台**
+>
+> 通过 GitHub Search API 按多组功能关键词自动采集热门 / 新晋开源项目，做主功能分类（13 类）与功能关键词标注，提供**相似项目**、**同类对比**、**知识图谱可视化**与 **MCP 只读查询接口**。面向「发现高质量开源项目」场景。
+
+---
+
+## 🎯 项目定位
+
+**为什么做这个？** GitHub 上的开源项目海量且分散，靠关键词搜索难以系统性地发现「某个功能领域有哪些值得关注的项目、它们之间是什么关系」。
+
+本项目把开源项目**聚合成一张知识图谱**：
+
+- 按**主功能大类**浏览（如 AI Agent、开发工具与 DevOps、漏洞扫描与渗透测试、威胁情报与监控、数据分析与可视化…）
+- 按**功能关键词**筛选（`osint`、`mcp`、`rag`、`agent`、`crawler`…）
+- 点开项目看**相似同类**与**核心功能对比**
+- 在**知识图谱**上查看项目间相似关联
+- 通过 **MCP 接口**让其他 agent / 客户端程序化查询图谱数据
+
+## ✨ 功能特性
+
+- **多关键词聚合采集**：基于 GitHub Search API，按 30+ 组功能关键词 + 近 30 天新窗口（`@new30d`）+ 活跃窗口（`@active7d`）自动采集入库。
+- **主功能分类**：自动把项目归入 13 个主功能大类。
+- **功能关键词标注**：按 topics / 简介 / 摘要打标，支持跨类关联。
+- **README 中文摘要**（可选，需 LLM）：自动抓取 README 生成一句话中文概要与细标签。
+- **相似项目 + 同类对比**：细标签重合 + 文本相似度 Top-K；按**核心功能 / 适用场景**对比。
+- **知识图谱可视化**：项目为节点、相似关联为边，交互式图谱（cytoscape）。
+- **MCP 只读接口**：6 个工具，供其他 agent / 客户端查询。
+
+## 🖥 在线演示
+
+👉 **https://news.daobazhang.org/graph-github**
+
+- 左侧主功能类目 + 项目列表；点项目弹出**详情**与**同类对比**；右侧知识图谱展示相似关联。
+- 支持按项目名 / 仓库名 / 功能关键词模糊搜索。
+
+## 🧰 技术栈
+
+| 层 | 技术 |
+|----|------|
+| 后端 | Python · FastAPI |
+| 数据 | SQLite / PostgreSQL（psycopg2 兼容层） |
+| 采集 | GitHub Search API（可选 token 提额） |
+| 前端 | 原生 JS + cytoscape.js 知识图谱 |
+| 接口 | REST + **MCP**（Streamable HTTP） |
+| 分类 | 关键词规则 + 可选 LLM 增强 |
+
+## 🗂 主功能分类（13 类）
+
+AI Agent 与自动化工作流 · 开发工具与 DevOps · 数据分析与可视化 · 漏洞扫描与渗透测试 · 威胁情报与监控 · 爬虫与数据采集 · 社媒与舆情采集 · 网络资产测绘 · 开源情报与身份溯源 · Web 应用与前端 · 新闻与资讯聚合 · 综合/其他
+
+## 🔌 MCP 接口
+
+| 工具 | 说明 |
+|------|------|
+| `github_search(query, limit)` | 按名称 / 仓库名 / 功能关键词模糊搜索 |
+| `github_get(full_name)` | 取单项目详情（主功能归类、细标签、一句话说明、README 摘要） |
+| `github_similar(full_name, topk)` | 取某项目的主功能类同类 |
+| `github_compare(full_name, limit)` | 取同类对比（选中 + 同类，相似度优先） |
+| `github_by_category(category, limit)` | 按主功能类取项目（star 降序） |
+| `github_categories()` | 返回各主功能类项目计数 |
+
+## ⚙️ 快速开始
+
+```bash
+# 1. 安装依赖
+pip install -r requirements.txt
+
+# 2. 配置（复制模板并填入）
+cp config/sources.yaml.example config/sources.yaml   # 配置采集关键词
+# 可选：设置 GITHUB_TOKEN 环境变量（GitHub API 提额；不设也能用，限额较低）
+
+# 3. 启动服务（REST + 前端 + MCP）
+python run.py
+# 默认 http://127.0.0.1:8080
+
+# 4. 触发一次采集
+python -m github_graph.collector
+```
+
+- 数据默认落 `data/osint.db`（SQLite，可切换 PostgreSQL）。
+- 无需 LLM 也可运行（归类走关键词规则兜底；配置 LLM 后启用中文摘要增强）。
+
+## 🗄 数据模型
+
+| 表 | 说明 |
+|----|------|
+| `normalized_item`（source_id='github'） | 项目主数据（名称、描述、stars、topics、fork/archived、pushed_at 等） |
+| `repo_classification` | 主功能分类 + 细标签 + 一句话说明 |
+| `repo_readme` | README 抓取与摘要缓存 |
+
+## 📄 许可协议
+
+MIT License。详见 [LICENSE](LICENSE)。
+
+## 🙌 致谢
+
+数据来源：[GitHub Search API](https://docs.github.com/rest/search)。图谱可视化基于 [cytoscape.js](https://js.cytoscape.org/)。
